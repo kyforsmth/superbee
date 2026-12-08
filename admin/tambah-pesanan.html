@@ -1,0 +1,22 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tambah Pesanan · SuperBee Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="../css/base.css"></head>
+<body><div class="shell"><div class="content"><main class="main"></main></div></div><script src="../js/art.js"></script><script src="../js/store.js"></script><script src="../js/admin.js"></script><script>
+
+shell("pesanan","Pesanan & pembayaran");
+const P=DB.d.products.filter(x=>x.a).map(x=>[x.id,x.n,x.p]),M=DB.d.menu.filter(x=>x.a).map(x=>[x.id,x.n,x.p]);
+let mode="F&B",cart={};const L=()=>mode==="F&B"?M:P;
+document.querySelector(".main").innerHTML=`<div><h1>Tambah Pesanan</h1><p class="muted">Input pesanan F&B atau produk hewan secara manual.</p></div>
+<section class="grid g2"><div style="display:flex;flex-direction:column;gap:16px"><div class="card"><div style="display:flex;gap:8px"><button class="btn" id="t1">F&B</button><button class="btn ghost" id="t2">Produk</button></div><label class="muted" id="nl" style="display:block;margin-top:12px"></label><input class="fld" id="nm"></div><div class="card"><h2>Pilih item</h2><div id="lst"></div></div></div>
+<div class="card"><h2>Ringkasan pesanan</h2><div id="sm"></div><div class="row2"><span class="muted">Diskon (Rp)</span><input class="fld" id="dc" type="number" value="0" style="width:110px;margin:0"></div><div class="row2"><b>Total pembayaran</b><b id="tt"></b></div><br>
+<label class="muted">Metode pembayaran</label><select class="fld" id="mt"><option>QRIS</option><option>Transfer</option><option>Tunai</option></select><label class="muted">Status pembayaran</label><select class="fld" id="sp"><option>Belum dibayar</option><option>Menunggu verifikasi</option><option>Terverifikasi</option></select>
+<div style="display:flex;gap:8px;justify-content:flex-end"><a class="btn ghost" href="pesanan.html">Batal</a><button class="btn" id="sv">Simpan pesanan</button></div></div></section>`;
+function draw(){const c=Object.entries(cart),sub=c.reduce((a,[i,q])=>a+q*L().find(x=>x[0]===i)[2],0),d=Math.min(sub,+dc.value||0);
+ lst.innerHTML=L().map(([i,n,p])=>`<div class="row2"><span>${n}<br><small class="muted">${rp(p)}</small></span><button class="btn ghost" onclick="add(\x27${i}\x27,1)">+ Tambah</button></div>`).join("");
+ sm.innerHTML=c.length?c.map(([i,q])=>{const x=L().find(y=>y[0]===i);return `<div class="row2"><span>${x[1]}<br><small class="muted">${rp(x[2])}</small></span><span>${q?`<button class="btn ghost" onclick="add(\x27${i}\x27,-1)">−</button> ${q}x <button class="btn ghost" onclick="add(\x27${i}\x27,1)">+</button>`:""}</span></div>`}).join(""):"<p class=muted>Belum ada item.</p>";
+ tt.textContent=rp(sub-d)}
+function add(i,d){cart[i]=(cart[i]||0)+d;if(cart[i]<=0)delete cart[i];draw()}
+function setMode(m){mode=m;cart={};t1.className="btn"+(m==="F&B"?"":" ghost");t2.className="btn"+(m==="F&B"?" ghost":"");nl.textContent=m==="F&B"?"Nomor meja":"Nama pelanggan (opsional)";nm.value=m==="F&B"?"Meja 3":"";draw()}
+t1.onclick=()=>setMode("F&B");t2.onclick=()=>setMode("Produk");dc.oninput=draw;
+sv.onclick=()=>{if(!Object.keys(cart).length)return toast("Tambahkan item dulu");const sub=Object.entries(cart).reduce((a,[i,q])=>a+q*L().find(x=>x[0]===i)[2],0);DB.order(mode==="F&B"?"F&B":"Produk",nm.value||"Walk-in",cart,Math.max(0,sub-(+dc.value||0)),{pay:sp.value,m:mt.value});toast("Pesanan tersimpan");cart={};draw()};
+setMode("F&B");
+</script></body></html>
