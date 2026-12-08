@@ -18,7 +18,70 @@ hb("BP0283","Bayu Artanto","Luna",dt(-1),dt(0),"02","In Progress"),hb("BP0192","
 gb("BG0226","Marisya Felisha","Milo","Grooming Khusus Jamur",dt(0),"13:00","In Progress"),gb("BG0632","Putri Alika","Mochi","Grooming Regular",dt(0),"10:00","Done"),gb("BG0483","Bayu Artanto","Luna","Grooming Regular",dt(-4),"10:00","Done"),gb("BG0633","Putri Alika","Mochi","Grooming Regular",dt(0),"11:00","Done"),gb("BG0634","Bayu Artanto","Luna","Grooming Khusus Kutu",dt(0),"14:00","In Progress")]};
 let d;try{d=JSON.parse(localStorage.getItem(K))}catch(e){}d=d||seed;d.users=d.users||seed.users;
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(e){}},id=p=>p+String(Math.floor(1e6+Math.random()*9e6));
-return{get d(){return d},save,id,iso,ago,today,now,
+const mapFromCloud=(row)=>({id:row.id,n:row.name,c:row.category,p:Number(row.price)||0,s:Number(row.stock)||0,d:row.description||"",img:row.image_url||"",a:row.is_available===false?0:1});
+const mapToCloud=(item)=>({name:item.n,description:item.d||"",category:item.c,price:Number(item.p)||0,stock:Number(item.s)||0,image_url:item.img||null,is_available:!!item.a,...(item.id&&/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(item.id)?{id:item.id}:{})});
+let isAdmin=false, cloudReady=false, catalogChannel=null;
+async function refreshCatalog(){
+  const sb=window.sbSupabase;if(!sb)return false;
+  const [mr,pr]=await Promise.all([
+    sb.from("menu_items").select("id,name,description,category,price,stock,image_url,is_available,created_at,updated_at").order("created_at",{ascending:true}),
+    sb.from("products").select("id,name,description,category,price,stock,image_url,is_available,created_at,updated_at").order("created_at",{ascending:true})
+  ]);
+  if(mr.error)throw mr.error;if(pr.error)throw pr.error;
+  d.menu=(mr.data||[]).map(mapFromCloud);d.products=(pr.data||[]).map(mapFromCloud);save();
+  window.dispatchEvent(new CustomEvent("superbee:catalog-updated"));return true;
+}
+const ready=(async()=>{
+  const sb=window.sbSupabase;
+  if(!sb){console.warn("[SuperBee] Supabase belum tersedia; katalog belum disinkronkan.");return false;}
+  try{
+    const {data:{session}}=await sb.auth.getSession();
+    if(session){const {data:profile}=await sb.from("profiles").select("role").eq("id",session.user.id).maybeSingle();isAdmin=profile?.role==="admin";}
+    // Migrasi seed lokal hanya sekali, hanya jika Admin login dan tabel cloud masih kosong.
+    if(isAdmin){
+      for(const [key,table] of [["menu","menu_items"],["products","products"]]){
+        const {count,error}=await sb.from(table).select("id",{count:"exact",head:true});
+        if(!error&&count===0&&Array.isArray(d[key])&&d[key].length){
+          const rows=d[key].map(x=>mapToCloud(x));
+          const {error:insertError}=await sb.from(table).insert(rows);
+          if(insertError)console.warn(`[SuperBee] Migrasi awal ${table} tidak berhasil:`,insertError.message);
+        }
+      }
+    }
+    await refreshCatalog();cloudReady=true;
+    catalogChannel=sb.channel("superbee-catalog-live").on("postgres_changes",{event:"*",schema:"public",table:"menu_items"},()=>refreshCatalog().catch(console.error)).on("postgres_changes",{event:"*",schema:"public",table:"products"},()=>refreshCatalog().catch(console.error)).subscribe();
+    window.addEventListener("focus",()=>refreshCatalog().catch(()=>{}));
+  }catch(err){console.error("[SuperBee] Gagal memuat katalog Supabase:",err);}
+  return cloudReady;
+})();
+async function saveCatalogItem(key,item){
+  if(!window.sbSupabase)throw new Error("Koneksi Supabase belum tersedia.");
+  if(!isAdmin)throw new Error("Login Admin melalui Supabase diperlukan untuk mengubah katalog.");
+  const table=key==="menu"?"menu_items":"products",row=mapToCloud(item);
+  const {data,error}=await window.sbSupabase.from(table).upsert(row).select("id").single();
+  if(error)throw error;
+  await refreshCatalog();return data;
+}
+async function deleteCatalogItem(key,id){
+  if(!isAdmin)throw new Error("Login Admin melalui Supabase diperlukan.");
+  const table=key==="menu"?"menu_items":"products",{error}=await window.sbSupabase.from(table).delete().eq("id",id);
+  if(error)throw error;await refreshCatalog();
+}
+async function toggleCatalogItem(key,id){
+  if(!isAdmin)throw new Error("Login Admin melalui Supabase diperlukan.");
+  const table=key==="menu"?"menu_items":"products",item=d[key].find(x=>x.id===id);if(!item)return;
+  const {error}=await window.sbSupabase.from(table).update({is_available:!item.a,updated_at:new Date().toISOString()}).eq("id",id);
+  if(error)throw error;await refreshCatalog();
+}
+async function uploadCatalogImage(file,key){
+  if(!isAdmin)throw new Error("Login Admin melalui Supabase diperlukan untuk upload foto.");
+  const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+  const path=`${key}/${crypto.randomUUID()}.${ext}`;
+  const {error}=await window.sbSupabase.storage.from("superbee-images").upload(path,file,{cacheControl:"3600",upsert:false,contentType:file.type||"image/jpeg"});
+  if(error)throw error;
+  const {data}=window.sbSupabase.storage.from("superbee-images").getPublicUrl(path);return data.publicUrl;
+}
+return{get d(){return d},get isAdmin(){return isAdmin},get cloudReady(){return cloudReady},ready,refreshCatalog,saveCatalogItem,deleteCatalogItem,toggleCatalogItem,uploadCatalogImage,save,id,iso,ago,today,now,
 book(b){b.at=today();b.h=[[now(),"Booking dibuat","oleh "+b.who]];d.bookings.unshift(b);save()},
 cancel(i){const b=d.bookings.find(x=>x.id===i);if(b){b.s="Cancelled";(b.h=b.h||[]).unshift([now(),"Status diubah menjadi Cancelled","oleh "+b.who]);save()}},
 paid(i){const o=d.orders.find(x=>x.id===i);if(o&&o.pay==="Belum dibayar"){o.pay="Menunggu";save()}},

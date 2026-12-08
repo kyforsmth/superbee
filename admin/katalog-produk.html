@@ -1,5 +1,5 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Katalog Produk · SuperBee Admin</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="../css/base.css"></head>
-<body><div class="shell"><div class="content"><main class="main"></main></div></div><script src="../js/art.js"></script><script src="../js/supabase-client.js"></script><script src="../js/store.js"></script><script src="../js/admin.js"></script><script>
-crud("katalog-produk","Katalog produk","Kelola kebutuhan si kecil, dari makanan hingga mainan.","products","P");
+<body><div class="shell"><div class="content"><main class="main"></main></div></div><script src="../js/art.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../js/supabase-client.js"></script><script src="../js/store.js"></script><script src="../js/admin.js"></script><script>
+DB.ready.then(()=>{crud("katalog-produk","Katalog produk","Kelola kebutuhan si kecil, dari makanan hingga mainan.","products","P")}).catch(e=>console.error(e));
 </script></body></html>

@@ -1,42 +1,21 @@
-# SuperBee — Fondasi koneksi Supabase
+# SuperBee — Sinkronisasi katalog Supabase
 
-File `js/supabase-client.js` menyiapkan Supabase JS client pada `window.sbSupabase`.
-Project URL dan Publishable Key sudah diisi dari konfigurasi project SuperBee.
-Publishable key boleh berada di frontend; jangan pernah memasukkan `service_role` atau secret key.
+## Yang sudah diintegrasikan
+- Login Admin menggunakan Supabase Auth dan memeriksa `profiles.role = 'admin'`.
+- Katalog Menu F&B (`menu_items`) dan Produk (`products`) dibaca dari Supabase.
+- Tambah, edit, hapus, aktif/nonaktif katalog disimpan ke database cloud.
+- Foto katalog diunggah ke bucket publik `superbee-images`.
+- Customer memuat katalog dari database; halaman yang sedang terbuka menerima pembaruan Realtime (jika publication aktif) dan memuat ulang saat tab kembali fokus.
 
-## Status integrasi
+## Setup wajib sebelum deploy
+1. Pastikan bucket `superbee-images` berstatus **Public**.
+2. Di Supabase SQL Editor, jalankan seluruh isi `SUPABASE-CATALOG-SETUP.sql`. Script menambahkan kolom `stock` ke `menu_items`, mengatur RLS katalog, Storage policy, dan Realtime publication. Jika perintah terakhir menyatakan tabel sudah menjadi anggota publication, abaikan pesan itu.
+3. Pastikan akun `admin@gmail.com` sudah ada di Authentication dan profilnya `role = 'admin'`. Script SQL juga mengisi `full_name` bila masih kosong.
+4. Buka `admin/login.html`, masuk dengan email dan password akun Supabase Admin (bukan lagi username/password demo lama).
+5. Uji tambah satu menu, lalu buka Customer di browser/perangkat lain.
 
-Ini adalah fondasi koneksi saja, BUKAN migrasi penuh aplikasi ke cloud. Modul lama `js/store.js`, `js/admin.js`, dan `customer/home.html` masih memakai LocalStorage dan data demo. Jangan deploy dengan anggapan bahwa katalog/transaksi sudah tersinkron antarperangkat.
+## Batas integrasi pada versi ini
+Bagian yang sudah dipindahkan ke cloud adalah **katalog menu dan produk** beserta foto katalog. Data booking, pesanan, pembayaran, profil Customer, dan riwayat lainnya masih memakai LocalStorage lama dan belum tersinkron antarperangkat. Jangan menganggap semua data transaksi sudah online. Tahap berikutnya perlu migrasi tabel-tabel tersebut dengan kebijakan RLS yang sesuai.
 
-## Cara menguji koneksi
-
-Buka halaman website setelah `js/supabase-client.js` dimuat, lalu jalankan di DevTools Console:
-
-```js
-window.sbSupabase
-```
-
-Jika hasilnya object client, SDK berhasil dimuat. Uji baca tabel yang memang mengizinkan akses publik:
-
-```js
-window.sbSupabase.from('menu_items').select('id').limit(1)
-```
-
-Jika muncul error permission/RLS, itu berarti policy tabel perlu diperiksa; jangan mengatasi dengan menonaktifkan RLS.
-
-## Tahap integrasi berikutnya
-
-1. Migrasikan login customer ke Supabase Auth.
-2. Ganti login Admin hardcoded dengan Supabase Auth + verifikasi `profiles.role = 'admin'`.
-3. Pindahkan katalog menu/produk ke tabel `menu_items` dan `products`.
-4. Upload gambar ke Storage menggunakan bucket `superbee-images`.
-5. Pindahkan booking, orders, dan order_items ke tabel masing-masing.
-6. Terapkan policy RLS dan Storage policy yang membatasi data per pengguna/role.
-7. Hapus data demo dan LocalStorage setelah migrasi serta pengujian selesai.
-
-## Catatan keamanan penting
-
-- Bucket `superbee-images` boleh publik untuk gambar katalog.
-- Bucket `pet-photos` harus tetap privat; gunakan signed URL dan policy berdasarkan pemilik.
-- Jangan membuat policy yang mengizinkan siapa pun mengubah role menjadi admin.
-- Admin pertama harus dipromosikan secara manual melalui SQL Editor setelah akun Auth dibuat dan UUID-nya diketahui.
+## Keamanan
+Publishable key memang digunakan di frontend. Jangan pernah memasukkan `service_role` atau secret key ke website. Akses tulis katalog dan upload gambar dibatasi melalui RLS untuk profil ber-role `admin`. Bucket `pet-photos` tetap privat dan belum disentuh oleh integrasi katalog ini.

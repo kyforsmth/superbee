@@ -29,7 +29,7 @@
 .reservation-actions{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .reservation-actions .btn{width:100%;justify-content:center}
 @media(max-width:360px){.reservation-line{grid-template-columns:1fr;gap:3px}.reservation-line .reservation-value{text-align:left}}
-</style></head><body><div id="app"></div><script src="../js/art.js"></script><script src="../js/supabase-client.js"></script><script src="../js/store.js"></script><script>
+</style></head><body><div id="app"></div><script src="../js/art.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../js/supabase-client.js"></script><script src="../js/store.js"></script><script>
 const rp=n=>"Rp"+n.toLocaleString("id-ID"),$=id=>document.getElementById(id).value;
 const ico=x=>`<img class="pi" src="${x.img||ART.item(x)}">`;const U=()=>S.user||{n:"",e:"",t:"",photo:""};let CP="",PH="";const CPI=()=>`<label class="lb">Foto kucing (opsional)</label><input class="in" type="file" accept="image/*" onchange="ART.shrink(this.files[0],320,d=>CP=d)">`;let P=[],M=[];const EM={Pakan:"🥫",Perawatan:"🧴",Mainan:"⚽"};
 function sync(){P=DB.d.products.filter(x=>x.a).map(x=>{const c=x.c==="Makanan kucing"?"Pakan":x.c;return{id:x.id,n:x.n,p:x.p,s:x.s,c,e:EM[c]||"🛍",d:x.d,img:x.img}});M=DB.d.menu.filter(x=>x.a&&x.s>0).map(x=>({id:x.id,n:x.n,p:x.p,s:x.s,c:x.c==="Minuman"?"Minuman":"Makanan",e:x.c==="Minuman"?"🥤":"🍽",d:x.d,img:x.img}));
@@ -84,5 +84,6 @@ const okH=()=>{if(!$("ct").trim())return toast("Isi nama kucing dulu ya");if($("
 const okG=()=>$("ct").trim()?1:toast("Isi nama kucing dulu ya");
 const OPEN=["","landing","login","daftar","cafe","menu","cafeco","cafepay","survey","hasil"];
 function render(){sync();const r0=location.hash.slice(2).split("/")[0];if(!S.user&&!OPEN.includes(r0)){location.hash="#/login";return}if(S.user&&["","landing","login","daftar"].includes(r0)){location.hash="#/home";return}if(!["hotel","grooming"].includes(r0))CP="";const r=location.hash.slice(2).split("/");document.getElementById("app").innerHTML=(R[r[0]]||R.landing)(r[1]);scrollTo(0,0)}
-S.user=DB.d.users.find(u=>u.e===localStorage.getItem("sb-session"))||null;addEventListener("hashchange",render);render();
+DB.ready.then(()=>{S.user=DB.d.users.find(u=>u.e===localStorage.getItem("sb-session"))||null;addEventListener("hashchange",render);render();}).catch(e=>{console.error(e);render()});
+window.addEventListener("superbee:catalog-updated",()=>{if(document.getElementById("app"))render()});
 </script></body></html>
