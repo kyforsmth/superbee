@@ -29,7 +29,7 @@
 .reservation-actions{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .reservation-actions .btn{width:100%;justify-content:center}
 @media(max-width:360px){.reservation-line{grid-template-columns:1fr;gap:3px}.reservation-line .reservation-value{text-align:left}}
-</style></head><body><div id="app"></div><script src="../js/art.js"></script><script src="../js/store.js"></script><script>
+</style></head><body><div id="app"></div><script src="../js/art.js"></script><script src="../js/supabase-client.js"></script><script src="../js/store.js"></script><script>
 const rp=n=>"Rp"+n.toLocaleString("id-ID"),$=id=>document.getElementById(id).value;
 const ico=x=>`<img class="pi" src="${x.img||ART.item(x)}">`;const U=()=>S.user||{n:"",e:"",t:"",photo:""};let CP="",PH="";const CPI=()=>`<label class="lb">Foto kucing (opsional)</label><input class="in" type="file" accept="image/*" onchange="ART.shrink(this.files[0],320,d=>CP=d)">`;let P=[],M=[];const EM={Pakan:"🥫",Perawatan:"🧴",Mainan:"⚽"};
 function sync(){P=DB.d.products.filter(x=>x.a).map(x=>{const c=x.c==="Makanan kucing"?"Pakan":x.c;return{id:x.id,n:x.n,p:x.p,s:x.s,c,e:EM[c]||"🛍",d:x.d,img:x.img}});M=DB.d.menu.filter(x=>x.a&&x.s>0).map(x=>({id:x.id,n:x.n,p:x.p,s:x.s,c:x.c==="Minuman"?"Minuman":"Makanan",e:x.c==="Minuman"?"🥤":"🍽",d:x.d,img:x.img}));
