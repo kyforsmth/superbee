@@ -17,7 +17,7 @@ bookings:[hb("BP0501","Putri Alika","Mochi",dt(3),dt(4),"","Menunggu konfirmasi"
 hb("BP0283","Bayu Artanto","Luna",dt(-1),dt(0),"02","In Progress"),hb("BP0192","Putri Alika","Mochi",dt(-3),dt(-2),"01","Done"),hb("BP0462","Putri Alika","Coco",dt(-3),dt(-2),"01","Done"),hb("BP0463","Marisya Felisha","Cleo",dt(0),dt(2),"03","In Progress"),hb("BP0464","Bayu Artanto","Oreo",dt(0),dt(3),"04","In Progress"),
 gb("BG0226","Marisya Felisha","Milo","Grooming Khusus Jamur",dt(0),"13:00","In Progress"),gb("BG0632","Putri Alika","Mochi","Grooming Regular",dt(0),"10:00","Done"),gb("BG0483","Bayu Artanto","Luna","Grooming Regular",dt(-4),"10:00","Done"),gb("BG0633","Putri Alika","Mochi","Grooming Regular",dt(0),"11:00","Done"),gb("BG0634","Bayu Artanto","Luna","Grooming Khusus Kutu",dt(0),"14:00","In Progress")]};
 let d;try{d=JSON.parse(localStorage.getItem(K))}catch(e){}d=d||seed;d.users=d.users||seed.users;
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(e){}},id=p=>p+String(Math.floor(1e6+Math.random()*9e6));
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(e){}push()},id=p=>p+String(Math.floor(1e6+Math.random()*9e6));
 const mapFromCloud=(row)=>({id:row.id,n:row.name,c:row.category,p:Number(row.price)||0,s:Number(row.stock)||0,d:row.description||"",img:row.image_url||"",a:row.is_available===false?0:1});
 const mapToCloud=(item)=>({name:item.n,description:item.d||"",category:item.c,price:Number(item.p)||0,stock:Number(item.s)||0,image_url:item.img||null,is_available:!!item.a,...(item.id&&/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(item.id)?{id:item.id}:{})});
 let isAdmin=false, cloudReady=false, catalogChannel=null;
@@ -34,6 +34,33 @@ async function refreshCatalog(){
 function warn(msg){const el=document.createElement("div");el.textContent="Katalog online gagal dimuat, data yang tampil mungkin data lama. Detail: "+msg;el.style.cssText="position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:12px;border-radius:10px;background:#8b1e1e;color:#fff;font-size:13px";document.body.appendChild(el)}
 function syncLocal(){try{const l=JSON.parse(localStorage.getItem(K));if(l){d.orders=l.orders||d.orders;d.bookings=l.bookings||d.bookings}}catch(e){}}
 window.addEventListener("storage",e=>{if(e.key===K)syncLocal()});
+let snap=null;const TY=["orders","bookings"];
+async function send(type,r){
+  if(!window.sbSupabase){r.pending=1;save();return}
+  const {pending,...data}=r;
+  const {error}=await window.sbSupabase.from("sb_tx").insert({id:r.id,type,data});
+  if(!error||error.code==="23505"){delete r.pending;if(snap)snap[r.id]=JSON.stringify(r);save();return}
+  if(error.code==="P0001"){d[type]=d[type].filter(x=>x.id!==r.id);save();alert("Pesanan GAGAL: "+error.message);return}
+  r.pending=1;save();warn("Pesanan belum terkirim. "+error.message);
+}
+function push(){if(!snap)return;TY.forEach(t=>d[t].forEach(r=>{const j=JSON.stringify(r);if(snap[r.id]&&snap[r.id]!==j){snap[r.id]=j;window.sbSupabase.from("sb_tx").update({data:r}).eq("id",r.id).then(({error})=>{if(error)warn("Perubahan status gagal disimpan. "+error.message)})}}))}
+async function pullTx(){
+  const sb=window.sbSupabase;
+  if(isAdmin){
+    const {data,error}=await sb.from("sb_tx").select("type,data").order("created_at",{ascending:false});
+    if(error)return warn(error.message);
+    snap={};TY.forEach(t=>d[t]=data.filter(x=>x.type===t).map(x=>x.data));
+    TY.forEach(t=>d[t].forEach(r=>snap[r.id]=JSON.stringify(r)));
+    sb.channel("sb-tx").on("postgres_changes",{event:"INSERT",schema:"public",table:"sb_tx"},()=>{if(confirm("Ada pesanan baru. Muat ulang halaman?"))location.reload()}).subscribe();
+  }else{
+    for(const t of TY)for(const r of d[t].filter(x=>x.pending))await send(t,r);
+    const all=[...d.orders,...d.bookings];
+    const {data}=await sb.rpc("sb_status",{p_ids:all.map(x=>x.id)});
+    (data||[]).forEach(u=>{const r=all.find(x=>x.id===u.id);["s","pay","proc"].forEach(k=>{if(u[k])r[k]=u[k]})});
+  }
+  save();
+}
+const act=(i,a)=>window.sbSupabase&&window.sbSupabase.rpc("sb_action",{p_id:i,p_action:a}).then(({error})=>{if(error)warn(error.message)});
 const ready=(async()=>{
   const sb=window.sbSupabase;
   if(!sb){console.warn("[SuperBee] Supabase belum tersedia; katalog belum disinkronkan.");warn("Library Supabase gagal dimuat");return false;}
@@ -51,7 +78,7 @@ const ready=(async()=>{
         }
       }
     }
-    await refreshCatalog();cloudReady=true;
+    await refreshCatalog();cloudReady=true;await pullTx();
     catalogChannel=sb.channel("superbee-catalog-live").on("postgres_changes",{event:"*",schema:"public",table:"menu_items"},()=>refreshCatalog().catch(console.error)).on("postgres_changes",{event:"*",schema:"public",table:"products"},()=>refreshCatalog().catch(console.error)).subscribe();
     window.addEventListener("focus",()=>refreshCatalog().catch(()=>{}));
   }catch(err){console.error("[SuperBee] Gagal memuat katalog Supabase:",err);warn(err.message||String(err));}
@@ -85,8 +112,8 @@ async function uploadCatalogImage(file,key){
   const {data}=window.sbSupabase.storage.from("superbee-images").getPublicUrl(path);return data.publicUrl;
 }
 return{get d(){return d},get isAdmin(){return isAdmin},get cloudReady(){return cloudReady},ready,refreshCatalog,saveCatalogItem,deleteCatalogItem,toggleCatalogItem,uploadCatalogImage,save,id,iso,ago,today,now,
-book(b){b.at=today();b.h=[[now(),"Booking dibuat","oleh "+b.who]];d.bookings.unshift(b);save()},
-cancel(i){const b=d.bookings.find(x=>x.id===i);if(b){b.s="Cancelled";(b.h=b.h||[]).unshift([now(),"Status diubah menjadi Cancelled","oleh "+b.who]);save()}},
-paid(i){const o=d.orders.find(x=>x.id===i);if(o&&o.pay==="Belum dibayar"){o.pay="Menunggu";save()}},
+book(b){b.at=today();b.h=[[now(),"Booking dibuat","oleh "+b.who]];d.bookings.unshift(b);save();send("bookings",b)},
+cancel(i){const b=d.bookings.find(x=>x.id===i);if(b){b.s="Cancelled";(b.h=b.h||[]).unshift([now(),"Status diubah menjadi Cancelled","oleh "+b.who]);save();act(i,"cancel")}},
+paid(i){const o=d.orders.find(x=>x.id===i);if(o&&o.pay==="Belum dibayar"){o.pay="Menunggu";save();act(i,"paid")}},
 order(k,who,cart,total,o={}){const L=k==="Produk"?d.products:d.menu,items=Object.entries(cart);items.forEach(([i,q])=>{const x=L.find(y=>y.id===i);if(x)x.s=Math.max(0,x.s-q)});
- const r={id:id(k==="Produk"?"FPO":"FFO"),k,who,items,total,at:today(),createdAt:now(),note:o.note||"",customerName:o.customerName||"",customerEmail:o.customerEmail||"",proc:"In Process",pay:o.pay||"Belum dibayar",m:o.m||"QRIS"};d.orders.unshift(r);save();return r}}})();
+ const r={id:id(k==="Produk"?"FPO":"FFO"),k,who,items,total,at:today(),createdAt:now(),note:o.note||"",customerName:o.customerName||"",customerEmail:o.customerEmail||"",proc:"In Process",pay:o.pay||"Belum dibayar",m:o.m||"QRIS"};d.orders.unshift(r);save();send("orders",r);return r}}})();
