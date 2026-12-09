@@ -2,6 +2,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="../css/base.css"></head>
 <body><div class="shell"><div class="content"><main class="main"></main></div></div><script src="../js/art.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../js/supabase-client.js"></script><script src="../js/store.js"></script><script src="../js/admin.js"></script><script>
 
+DB.ready.then(()=>{
 shell("pesanan","Pesanan & pembayaran");
 const P=DB.d.products.filter(x=>x.a).map(x=>[x.id,x.n,x.p]),M=DB.d.menu.filter(x=>x.a).map(x=>[x.id,x.n,x.p]);
 let mode="F&B",cart={};const L=()=>mode==="F&B"?M:P;
@@ -18,5 +19,6 @@ function add(i,d){cart[i]=(cart[i]||0)+d;if(cart[i]<=0)delete cart[i];draw()}
 function setMode(m){mode=m;cart={};t1.className="btn"+(m==="F&B"?"":" ghost");t2.className="btn"+(m==="F&B"?" ghost":"");nl.textContent=m==="F&B"?"Nomor meja":"Nama pelanggan (opsional)";nm.value=m==="F&B"?"Meja 3":"";draw()}
 t1.onclick=()=>setMode("F&B");t2.onclick=()=>setMode("Produk");dc.oninput=draw;
 sv.onclick=()=>{if(!Object.keys(cart).length)return toast("Tambahkan item dulu");const sub=Object.entries(cart).reduce((a,[i,q])=>a+q*L().find(x=>x[0]===i)[2],0);DB.order(mode==="F&B"?"F&B":"Produk",nm.value||"Walk-in",cart,Math.max(0,sub-(+dc.value||0)),{pay:sp.value,m:mt.value});toast("Pesanan tersimpan");cart={};draw()};
-setMode("F&B");
+window.add=add;setMode("F&B");
+});
 </script></body></html>
