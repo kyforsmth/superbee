@@ -28,10 +28,12 @@ async function refreshCatalog(){
     sb.from("products").select("id,name,description,category,price,stock,image_url,is_available,created_at,updated_at").order("created_at",{ascending:true})
   ]);
   if(mr.error)throw mr.error;if(pr.error)throw pr.error;
-  d.menu=(mr.data||[]).map(mapFromCloud);d.products=(pr.data||[]).map(mapFromCloud);save();
+  syncLocal();d.menu=(mr.data||[]).map(mapFromCloud);d.products=(pr.data||[]).map(mapFromCloud);save();
   window.dispatchEvent(new CustomEvent("superbee:catalog-updated"));return true;
 }
 function warn(msg){const el=document.createElement("div");el.textContent="Katalog online gagal dimuat, data yang tampil mungkin data lama. Detail: "+msg;el.style.cssText="position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:12px;border-radius:10px;background:#8b1e1e;color:#fff;font-size:13px";document.body.appendChild(el)}
+function syncLocal(){try{const l=JSON.parse(localStorage.getItem(K));if(l){d.orders=l.orders||d.orders;d.bookings=l.bookings||d.bookings}}catch(e){}}
+window.addEventListener("storage",e=>{if(e.key===K)syncLocal()});
 const ready=(async()=>{
   const sb=window.sbSupabase;
   if(!sb){console.warn("[SuperBee] Supabase belum tersedia; katalog belum disinkronkan.");warn("Library Supabase gagal dimuat");return false;}
