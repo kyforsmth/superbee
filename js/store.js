@@ -31,9 +31,10 @@ async function refreshCatalog(){
   d.menu=(mr.data||[]).map(mapFromCloud);d.products=(pr.data||[]).map(mapFromCloud);save();
   window.dispatchEvent(new CustomEvent("superbee:catalog-updated"));return true;
 }
+function warn(msg){const el=document.createElement("div");el.textContent="Katalog online gagal dimuat, data yang tampil mungkin data lama. Detail: "+msg;el.style.cssText="position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:12px;border-radius:10px;background:#8b1e1e;color:#fff;font-size:13px";document.body.appendChild(el)}
 const ready=(async()=>{
   const sb=window.sbSupabase;
-  if(!sb){console.warn("[SuperBee] Supabase belum tersedia; katalog belum disinkronkan.");return false;}
+  if(!sb){console.warn("[SuperBee] Supabase belum tersedia; katalog belum disinkronkan.");warn("Library Supabase gagal dimuat");return false;}
   try{
     const {data:{session}}=await sb.auth.getSession();
     if(session){const {data:profile}=await sb.from("profiles").select("role").eq("id",session.user.id).maybeSingle();isAdmin=profile?.role==="admin";}
@@ -51,7 +52,7 @@ const ready=(async()=>{
     await refreshCatalog();cloudReady=true;
     catalogChannel=sb.channel("superbee-catalog-live").on("postgres_changes",{event:"*",schema:"public",table:"menu_items"},()=>refreshCatalog().catch(console.error)).on("postgres_changes",{event:"*",schema:"public",table:"products"},()=>refreshCatalog().catch(console.error)).subscribe();
     window.addEventListener("focus",()=>refreshCatalog().catch(()=>{}));
-  }catch(err){console.error("[SuperBee] Gagal memuat katalog Supabase:",err);}
+  }catch(err){console.error("[SuperBee] Gagal memuat katalog Supabase:",err);warn(err.message||String(err));}
   return cloudReady;
 })();
 async function saveCatalogItem(key,item){
