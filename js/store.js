@@ -29,7 +29,7 @@ async function refreshCatalog(){
   ]);
   if(mr.error)throw mr.error;if(pr.error)throw pr.error;
   syncLocal();d.menu=(mr.data||[]).map(mapFromCloud);d.products=(pr.data||[]).map(mapFromCloud);save();
-  window.dispatchEvent(new CustomEvent("superbee:catalog-updated"));return true;
+  const sig=JSON.stringify([d.menu,d.products]);if(sig!==window.__sbSig){window.__sbSig=sig;window.dispatchEvent(new CustomEvent("superbee:catalog-updated"))}return true;
 }
 function warn(msg){const el=document.createElement("div");el.textContent="Katalog online gagal dimuat, data yang tampil mungkin data lama. Detail: "+msg;el.style.cssText="position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:12px;border-radius:10px;background:#8b1e1e;color:#fff;font-size:13px";document.body.appendChild(el)}
 function syncLocal(){try{const l=JSON.parse(localStorage.getItem(K));if(l){d.orders=l.orders||d.orders;d.bookings=l.bookings||d.bookings}}catch(e){}}

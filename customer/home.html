@@ -86,5 +86,5 @@ const okG=()=>$("ct").trim()?1:toast("Isi nama kucing dulu ya");
 const OPEN=["","landing","login","daftar","cafe","menu","cafeco","cafepay","survey","hasil"];
 function render(){sync();const r0=location.hash.slice(2).split("/")[0];if(!S.user&&!OPEN.includes(r0)){location.hash="#/login";return}if(S.user&&["","landing","login","daftar"].includes(r0)){location.hash="#/home";return}if(!["hotel","grooming"].includes(r0))CP="";const r=location.hash.slice(2).split("/");document.getElementById("app").innerHTML=(R[r[0]]||R.landing)(r[1]);scrollTo(0,0)}
 DB.ready.then(()=>{S.user=DB.d.users.find(u=>u.e===localStorage.getItem("sb-session"))||null;addEventListener("hashchange",render);render();}).catch(e=>{console.error(e);render()});
-window.addEventListener("superbee:catalog-updated",()=>{if(document.getElementById("app"))render()});
+window.addEventListener("superbee:catalog-updated",()=>{const r=location.hash.slice(2).split("/")[0];if(["hotel","grooming","profil","checkout","login","daftar"].includes(r)||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement&&document.activeElement.tagName))return;if(document.getElementById("app"))render()});
 </script></body></html>
